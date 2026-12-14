@@ -1,0 +1,6 @@
+#!/system/bin/sh
+# PRoot from Termux (https://github.com/termux/proot), built against Android's libc.
+# Its libraries sit next to it (RUNPATH is $ORIGIN); point it at its loader.
+dir="${0%/*}"
+export PROOT_LOADER="${dir}/proot-loader"
+exec "${dir}/proot.bin" "$@"
