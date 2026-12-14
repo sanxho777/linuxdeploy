@@ -145,6 +145,11 @@
 
     <!-- DEBUG -->
     <string name="debug_preferences">Debug</string>
+    <string name="title_use_shizuku_preference">Use Shizuku</string>
+    <string name="summary_use_shizuku_preference">Use Shizuku for root/elevated command execution</string>
+    <string name="shizuku_permission_granted">Shizuku permission granted.</string>
+    <string name="shizuku_permission_denied">Shizuku permission denied.</string>
+    <string name="shizuku_not_available">Shizuku is not running or not installed.</string>
     <string name="title_debug_mode_preference">Debug mode</string>
     <string name="summary_debug_mode_preference">Show debugging information</string>
     <string name="title_trace_mode_preference">Trace mode</string>

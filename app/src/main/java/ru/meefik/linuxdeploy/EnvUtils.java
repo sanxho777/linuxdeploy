@@ -2,7 +2,10 @@ package ru.meefik.linuxdeploy;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+
+import rikka.shizuku.Shizuku;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -121,11 +124,11 @@ public class EnvUtils {
     }
 
     /**
-     * Check root permissions
+     * Check if standard su binary works
      *
-     * @return true if success
+     * @return true if su execution succeeds
      */
-    private static boolean isRooted() {
+    public static boolean isSuWorking() {
         try {
             Process process = Runtime.getRuntime().exec("su");
             try (DataOutputStream stdin = new DataOutputStream(process.getOutputStream());
@@ -139,6 +142,48 @@ public class EnvUtils {
             }
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    /**
+     * Check if Shizuku binder is available
+     *
+     * @return true if Shizuku binder is alive
+     */
+    public static boolean isShizukuAvailable() {
+        try {
+            return Shizuku.pingBinder();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Check if Shizuku permission is granted
+     *
+     * @return true if permission is granted
+     */
+    public static boolean isShizukuGranted() {
+        try {
+            if (isShizukuAvailable()) {
+                return Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+            }
+        } catch (Throwable t) {
+        }
+        return false;
+    }
+
+    /**
+     * Request Shizuku permission
+     *
+     * @param requestCode request code
+     */
+    public static void requestShizukuPermission(int requestCode) {
+        try {
+            if (isShizukuAvailable() && !isShizukuGranted()) {
+                Shizuku.requestPermission(requestCode);
+            }
+        } catch (Throwable t) {
         }
     }
 
@@ -189,7 +234,7 @@ public class EnvUtils {
             return false;
         }
 
-        if ("su".equals(shell) && !isRooted()) {
+        if ("su".equals(shell) && !isSuWorking()) {
             Logger.log(c, "Requires superuser privileges (root).\n");
             return false;
         }
@@ -201,13 +246,29 @@ public class EnvUtils {
             // env.put("PATH", PrefStore.getPath(c) + ":" + env.get("PATH"));
             if (PrefStore.isDebugMode(c)) pb.redirectErrorStream(true);
             Process process = pb.start();
+            return runScript(c, process, PrefStore.getBinDir(c), params);
+        } catch (IOException e) {
+            return false;
+        }
+    }
 
+    /**
+     * Feed commands to a started shell process and log its output
+     *
+     * @param c       context
+     * @param process shell process
+     * @param binDir  directory prepended to PATH
+     * @param params  list of commands
+     * @return true if the script exits with 0
+     */
+    static boolean runScript(final Context c, Process process, String binDir, List<String> params) {
+        try {
             try (DataOutputStream os = new DataOutputStream(process.getOutputStream())) {
                 InputStream stdout = process.getInputStream(); // Gets closed by the logger
 //                final InputStream stderr = process.getErrorStream();
 
 //                params.add(0, "LD_LIBRARY_PATH=" + PrefStore.getLibsDir(c) + ":$LD_LIBRARY_PATH");
-                params.add(0, "PATH=" + PrefStore.getBinDir(c) + ":$PATH");
+                params.add(0, "PATH=" + binDir + ":$PATH");
                 if (PrefStore.isTraceMode(c))
                     params.add(0, "set -x");
                 params.add("exit $?");
@@ -246,22 +307,8 @@ public class EnvUtils {
 
         // extract bin assets
         if (!extractDir(c, PrefStore.getBinDir(c), "bin/all", "")) return false;
-        String arch = PrefStore.getArch();
-        switch (arch) {
-            case "arm":
-                if (!extractDir(c, PrefStore.getBinDir(c), "bin/arm", "")) return false;
-                break;
-            case "arm_64":
-                if (!extractDir(c, PrefStore.getBinDir(c), "bin/arm", "")) return false;
-                if (!extractDir(c, PrefStore.getBinDir(c), "bin/arm_64", "")) return false;
-                break;
-            case "x86":
-                if (!extractDir(c, PrefStore.getBinDir(c), "bin/x86", "")) return false;
-                break;
-            case "x86_64":
-                if (!extractDir(c, PrefStore.getBinDir(c), "bin/x86", "")) return false;
-                if (!extractDir(c, PrefStore.getBinDir(c), "bin/x86_64", "")) return false;
-                break;
+        for (String dir : PrefStore.getBinAssetDirs()) {
+            if (!extractDir(c, PrefStore.getBinDir(c), "bin/" + dir, "")) return false;
         }
 
         // extract web assets
@@ -368,15 +415,30 @@ public class EnvUtils {
      * @return true if success
      */
     public static boolean cli(Context c, String cmd, String args) {
-        List<String> params = new ArrayList<>();
         String opts = "";
         if (PrefStore.isDebugMode(c)) opts += "-d ";
         if (PrefStore.isTraceMode(c)) opts += "-t ";
         if (args == null) args = "";
         else args = " " + args;
+
+        boolean su = isSuWorking();
+        if (!su && PrefStore.isUseShizuku(c) && isShizukuAvailable()) {
+            if (!isShizukuGranted()) {
+                Logger.log(c, "Requires Shizuku permission. Requesting permission...\n");
+                requestShizukuPermission(500);
+                return false;
+            }
+            return ShizukuShell.cli(c, opts + cmd + args, cmd);
+        }
+
+        List<String> params = new ArrayList<>();
         params.add("printf '>>> " + cmd + "\n'");
         params.add(PrefStore.getBinDir(c) + "/linuxdeploy " + opts + cmd + args);
         params.add("printf '<<< " + cmd + "\n'");
+        if (!su) {
+            Logger.log(c, "Requires superuser privileges (root or Shizuku).\n");
+            return false;
+        }
         return exec(c, "su", params);
     }
 

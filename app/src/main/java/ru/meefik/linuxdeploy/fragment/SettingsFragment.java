@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityCompat;
@@ -112,6 +113,15 @@ public class SettingsFragment extends PreferenceFragmentCompat implements
                 ComponentName mainComponent = new ComponentName(getContext().getPackageName(), getContext().getPackageName() + ".Launcher");
                 getContext().getPackageManager().setComponentEnabledSetting(mainComponent, stealthFlag,
                         PackageManager.DONT_KILL_APP);
+                break;
+            case "use_shizuku":
+                if (PrefStore.isUseShizuku(getContext())) {
+                    if (!EnvUtils.isShizukuAvailable()) {
+                        Toast.makeText(getContext(), R.string.shizuku_not_available, Toast.LENGTH_SHORT).show();
+                    } else if (!EnvUtils.isShizukuGranted()) {
+                        EnvUtils.requestShizukuPermission(500);
+                    }
+                }
                 break;
         }
     }

@@ -104,6 +104,11 @@
             android:key="path"
             android:summary="@string/path"
             android:title="@string/title_path_preference" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="use_shizuku"
+            android:summary="@string/summary_use_shizuku_preference"
+            android:title="@string/title_use_shizuku_preference" />
         <PreferenceScreen
             android:key="installenv"
             android:summary="@string/summary_installenv_preference"

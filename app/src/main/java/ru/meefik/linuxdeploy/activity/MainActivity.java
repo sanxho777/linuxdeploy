@@ -38,6 +38,8 @@ import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.navigation.NavigationView;
 
+import rikka.shizuku.Shizuku;
+
 import ru.meefik.linuxdeploy.EnvUtils;
 import ru.meefik.linuxdeploy.Logger;
 import ru.meefik.linuxdeploy.PrefStore;
@@ -50,10 +52,22 @@ public class MainActivity extends AppCompatActivity implements
         NavigationView.OnNavigationItemSelectedListener {
 
     private static final int REQUEST_WRITE_STORAGE = 112;
+    public static final int SHIZUKU_REQUEST_CODE = 500;
     private static TextView output;
     private static ScrollView scroll;
     private static WifiLock wifiLock;
     private static PowerManager.WakeLock wakeLock;
+
+    private final Shizuku.OnRequestPermissionResultListener shizukuPermissionListener =
+            (requestCode, grantResult) -> {
+                if (requestCode == SHIZUKU_REQUEST_CODE) {
+                    if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                        Toast.makeText(this, R.string.shizuku_permission_granted, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, R.string.shizuku_permission_denied, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            };
 
     private DrawerLayout drawer;
 
@@ -157,6 +171,24 @@ public class MainActivity extends AppCompatActivity implements
             PrefStore.setRepositoryUrl(this, getString(R.string.repository_url));
             updateEnvWithRequestPermissions();
         }
+
+        try {
+            Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
+        } catch (Throwable ignored) {}
+
+        if (PrefStore.isUseShizuku(this) && !EnvUtils.isSuWorking() && EnvUtils.isShizukuAvailable() && !EnvUtils.isShizukuGranted()) {
+            try {
+                Shizuku.requestPermission(SHIZUKU_REQUEST_CODE);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try {
+            Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
+        } catch (Throwable ignored) {}
     }
 
     @Override

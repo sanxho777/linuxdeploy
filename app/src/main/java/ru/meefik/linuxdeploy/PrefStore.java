@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import ru.meefik.linuxdeploy.activity.MainActivity;
 
@@ -126,6 +127,26 @@ public class PrefStore {
      */
     public static boolean dumpProperties(Context c) {
         return PROPERTIES.dump(c, getPropertiesConfFile(c));
+    }
+
+    /**
+     * Settings as written to cli.conf
+     *
+     * @param c context
+     * @return KEY -> value
+     */
+    static Map<String, String> getSettingsMap(Context c) {
+        return SETTINGS.get(c);
+    }
+
+    /**
+     * Current profile as written to its .conf file
+     *
+     * @param c context
+     * @return KEY -> value
+     */
+    static Map<String, String> getPropertiesMap(Context c) {
+        return PROPERTIES.get(c);
     }
 
     /**
@@ -276,6 +297,17 @@ public class PrefStore {
      */
     static Boolean isTraceMode(Context c) {
         return SETTINGS.get(c, "trace_mode").equals("true");
+    }
+
+    /**
+     * Use Shizuku is enabled
+     *
+     * @param c context
+     * @return true if enabled
+     */
+    public static Boolean isUseShizuku(Context c) {
+        String val = SETTINGS.get(c, "use_shizuku");
+        return val.isEmpty() || val.equals("true");
     }
 
     /**
@@ -682,6 +714,26 @@ public class PrefStore {
      */
     public static String getArch() {
         return getArch(System.getProperty("os.arch"));
+    }
+
+    /**
+     * Asset directories under bin/ with binaries this device can execute
+     *
+     * @return e.g. {"arm", "arm_64"}; 32-bit dirs are left out on 64-bit-only devices
+     */
+    static String[] getBinAssetDirs() {
+        boolean has32 = android.os.Build.SUPPORTED_32_BIT_ABIS.length > 0;
+        switch (getArch()) {
+            case "arm":
+                return new String[]{"arm"};
+            case "arm_64":
+                return has32 ? new String[]{"arm", "arm_64"} : new String[]{"arm_64"};
+            case "x86":
+                return new String[]{"x86"};
+            case "x86_64":
+                return has32 ? new String[]{"x86", "x86_64"} : new String[]{"x86_64"};
+        }
+        return new String[]{};
     }
 
     /**
